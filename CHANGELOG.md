@@ -9,6 +9,9 @@ bumps the minor version.
 
 ### Added
 
+- `InsertClip::inverted` is read: a clip whose filter's extension dictionary leads, through the `ACAD_XREC_ROUNDTRIP` record, to a
+  section named `ACAD_INVERTEDCLIP_ROUNDTRIP` is `Some(true)`; a filter that states the record without that section, or no record,
+  is `Some(false)`; a chain that names an object the file does not hold is `None` (not known).
 - A block reference's clip (AutoCAD's XCLIP) is read into `InsertEntity::clip`: the boundary vertices, the
   boundary plane's normal and origin, whether the clip is applied, the front and back plane distances when the
   file states them, and the filter's two matrices, as the file states them. The clip is found through the

@@ -106,6 +106,8 @@ fn read_text(text: &str, mut warnings: Vec<String>) -> Result<(CadDatabase, Head
         extension_dictionaries: BTreeMap::new(),
         dictionaries: BTreeMap::new(),
         spatial_filters: BTreeMap::new(),
+        filter_dictionaries: BTreeMap::new(),
+        xrecords_inverted: BTreeMap::new(),
         mleader_styles: BTreeMap::new(),
         line_type_groups: BTreeMap::new(),
         table_styles: BTreeMap::new(),
@@ -153,6 +155,11 @@ struct Reader<'a, 'b> {
     dictionaries: BTreeMap<String, clip::Dictionary>,
     /// Every SPATIAL_FILTER object of the OBJECTS section, by handle.
     spatial_filters: BTreeMap<String, clip::Filter>,
+    /// A SPATIAL_FILTER's own extension dictionary, by the filter's handle.
+    filter_dictionaries: BTreeMap<String, String>,
+    /// Every XRECORD object of the OBJECTS section, by handle: whether it holds the
+    /// inverted-clip section.
+    xrecords_inverted: BTreeMap<String, bool>,
     /// MLEADERSTYLE handle (upper-case hex) -> its leader line type (173),
     /// if it states one.
     mleader_styles: BTreeMap<String, Option<i64>>,
@@ -406,7 +413,17 @@ impl<'a, 'b> Reader<'a, 'b> {
                 (0, "SPATIAL_FILTER") => {
                     let record = self.record();
                     if let Some((handle, filter)) = clip::spatial_filter(record)? {
+                        if let Some(xdict) = clip::extension_dictionary(record) {
+                            self.filter_dictionaries.insert(handle.clone(), xdict);
+                        }
                         self.spatial_filters.insert(handle, filter);
+                    }
+                }
+                (0, "XRECORD") => {
+                    let record = self.record();
+                    if let Some(handle) = record_handle(record) {
+                        self.xrecords_inverted
+                            .insert(handle, clip::has_inverted_section(record));
                     }
                 }
                 (0, "IMAGEDEF") => {
@@ -898,7 +915,9 @@ impl<'a, 'b> Reader<'a, 'b> {
             image_definitions,
             extension_dictionaries,
             dictionaries,
-            spatial_filters,
+            mut spatial_filters,
+            filter_dictionaries,
+            xrecords_inverted,
             mleader_styles,
             line_type_groups,
             table_styles,
@@ -911,6 +930,12 @@ impl<'a, 'b> Reader<'a, 'b> {
             header,
             ..
         } = self;
+        clip::settle_inverted(
+            &mut spatial_filters,
+            &filter_dictionaries,
+            &dictionaries,
+            &xrecords_inverted,
+        );
         for (_, (count, first)) in handle_notes {
             warnings.push(if count > 1 {
                 format!("{first} ({} more like it)", count - 1)

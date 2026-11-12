@@ -181,6 +181,8 @@ pub(crate) fn spatial_filter(record: &[Pair<'_>]) -> Result<Option<(String, Filt
             back_distance,
             inverse_insert_matrix: matrix(0),
             clip_matrix: matrix(12),
+            // Settled once the section is in: the record lives in another object.
+            inverted: None,
         }),
     )))
 }
@@ -193,6 +195,48 @@ pub(crate) enum Settled<'a> {
     Clip(&'a InsertClip),
     /// A filter the reference points at that cannot be read as a clip.
     Unreadable(String),
+}
+
+/// The name of the record, under a filter's extension dictionary, that
+/// carries what AutoCAD keeps of a clip beyond the filter's own fields.
+const ROUNDTRIP_RECORD: &str = "ACAD_XREC_ROUNDTRIP";
+
+/// The section of that record that marks an inverted clip (a group 102 whose
+/// value is this name).
+const INVERTED_SECTION: &str = "ACAD_INVERTEDCLIP_ROUNDTRIP";
+
+/// Whether an XRECORD object holds the inverted-clip section: it does when
+/// one of its group 102 values is the section's name.
+pub(crate) fn has_inverted_section(record: &[Pair<'_>]) -> bool {
+    record
+        .iter()
+        .any(|p| p.code == 102 && p.value.trim() == INVERTED_SECTION)
+}
+
+/// Settles `InsertClip::inverted` of every readable filter: the filter's own
+/// extension dictionary names the roundtrip record, and the record says it.
+/// A filter with no extension dictionary, or whose dictionary has no such
+/// entry, is not inverted; a chain that names an object the section does not
+/// hold is "not known" and stays `None`.
+pub(crate) fn settle_inverted(
+    filters: &mut BTreeMap<String, Filter>,
+    filter_dictionaries: &BTreeMap<String, String>,
+    dictionaries: &BTreeMap<String, Dictionary>,
+    records: &BTreeMap<String, bool>,
+) {
+    for (handle, filter) in filters.iter_mut() {
+        let Ok(clip) = filter else { continue };
+        clip.inverted = (|| {
+            let Some(xdict) = filter_dictionaries.get(handle) else {
+                return Some(false);
+            };
+            let entries = dictionaries.get(xdict)?;
+            let Some(record) = entries.get(ROUNDTRIP_RECORD) else {
+                return Some(false);
+            };
+            records.get(record).copied()
+        })();
+    }
 }
 
 /// Follows `xdict` -> `ACAD_FILTER` -> `SPATIAL` -> the filter.

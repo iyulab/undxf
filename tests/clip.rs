@@ -273,3 +273,75 @@ fn a_clip_on_a_reference_inside_a_block_is_read_too() {
     assert_eq!(inserts.len(), 1);
     assert!(inserts[0].clip.is_some());
 }
+
+/// The filter's own extension dictionary `X1`, which names a roundtrip record `R1`.
+fn with_extension_dictionary(filter_text: String) -> String {
+    filter_text.replacen(
+        "  5\nF1\n",
+        "  5\nF1\n102\n{ACAD_XDICTIONARY\n360\nX1\n102\n}\n",
+        1,
+    )
+}
+
+fn xrecord(handle: &str, sections: &[&str]) -> String {
+    let mut g = vec![(0, "XRECORD"), (5, handle), (100, "AcDbXrecord"), (280, "1")];
+    for name in sections {
+        g.push((102, name));
+        g.push((10, "399.7"));
+        g.push((20, "233.4"));
+        g.push((30, "0.0"));
+    }
+    dxf(&g)
+}
+
+fn clip_with_record(extra: Vec<String>) -> InsertClip {
+    let mut parts = chain("F1");
+    parts.push(with_extension_dictionary(filter(
+        "F1",
+        &[("0", "0"), ("4", "3")],
+        "1",
+        None,
+        None,
+        24,
+    )));
+    parts.extend(extra);
+    let (i, warnings) = read_one(&format!("{}{}", entities(Some("D1")), objects(&parts)));
+    assert!(warnings.is_empty(), "{warnings:?}");
+    i.clip.expect("a clip")
+}
+
+#[test]
+fn a_filter_with_no_extension_dictionary_is_not_inverted() {
+    let (i, _) = clipped(filter("F1", &[("0", "0"), ("4", "3")], "1", None, None, 24));
+    assert_eq!(i.clip.expect("a clip").inverted, Some(false));
+}
+
+#[test]
+fn the_inverted_section_of_the_roundtrip_record_marks_an_inverted_clip() {
+    let clip = clip_with_record(vec![
+        dictionary("X1", &[("ACAD_XREC_ROUNDTRIP", "R1")]),
+        xrecord("R1", &["ACAD_INVERTEDCLIP_ROUNDTRIP", "ACAD_INVERTEDCLIP_ROUNDTRIP_COMPARE"]),
+    ]);
+    assert_eq!(clip.inverted, Some(true));
+}
+
+#[test]
+fn a_roundtrip_record_without_the_inverted_section_is_not_inverted() {
+    let clip = clip_with_record(vec![
+        dictionary("X1", &[("ACAD_XREC_ROUNDTRIP", "R1")]),
+        xrecord("R1", &["ACAD_SOMETHING_ELSE"]),
+    ]);
+    assert_eq!(clip.inverted, Some(false));
+    // a dictionary that holds no roundtrip record says nothing of inversion either
+    let clip = clip_with_record(vec![dictionary("X1", &[("OTHER", "R9")])]);
+    assert_eq!(clip.inverted, Some(false));
+}
+
+#[test]
+fn a_chain_that_names_an_object_the_file_does_not_hold_is_not_known() {
+    // the filter's extension dictionary is not in the OBJECTS section
+    assert_eq!(clip_with_record(vec![]).inverted, None);
+    // the dictionary names a record that is not there
+    let clip = clip_with_record(vec![dictionary("X1", &[("ACAD_XREC_ROUNDTRIP", "R1")])]);
+    assert_eq!(clip.inverted, None);
+}
