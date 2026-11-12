@@ -1,0 +1,32 @@
+[package]
+name = "undxf-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Fuzz targets for undxf: bytes in, a drawing or an error out, never a panic."
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+undxf = { path = ".." }
+
+# A workspace of its own: the fuzz crate is not part of the library's build.
+[workspace]
+
+# What a consumer calls: bytes of a file (text in the file's own encoding, or a binary file that is refused).
+[[bin]]
+name = "read_bytes"
+path = "fuzz_targets/read_bytes.rs"
+test = false
+doc = false
+bench = false
+
+# The text reader on its own: any string, split into the pairs the format is made of.
+[[bin]]
+name = "read_str"
+path = "fuzz_targets/read_str.rs"
+test = false
+doc = false
+bench = false

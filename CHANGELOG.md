@@ -9,6 +9,7 @@ bumps the minor version.
 
 ### Added
 
+- Fuzz targets (`fuzz/`, cargo-fuzz): `read_bytes` (whole files, the call a consumer makes) and `read_str` (any text).
 - `InsertClip::inverted` is read: a clip whose filter's extension dictionary leads, through the `ACAD_XREC_ROUNDTRIP` record, to a
   section named `ACAD_INVERTEDCLIP_ROUNDTRIP` is `Some(true)`; a filter that states the record without that section, or no record,
   is `Some(false)`; a chain that names an object the file does not hold is `None` (not known).
