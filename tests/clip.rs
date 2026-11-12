@@ -284,7 +284,12 @@ fn with_extension_dictionary(filter_text: String) -> String {
 }
 
 fn xrecord(handle: &str, sections: &[&str]) -> String {
-    let mut g = vec![(0, "XRECORD"), (5, handle), (100, "AcDbXrecord"), (280, "1")];
+    let mut g = vec![
+        (0, "XRECORD"),
+        (5, handle),
+        (100, "AcDbXrecord"),
+        (280, "1"),
+    ];
     for name in sections {
         g.push((102, name));
         g.push((10, "399.7"));
@@ -320,7 +325,13 @@ fn a_filter_with_no_extension_dictionary_is_not_inverted() {
 fn the_inverted_section_of_the_roundtrip_record_marks_an_inverted_clip() {
     let clip = clip_with_record(vec![
         dictionary("X1", &[("ACAD_XREC_ROUNDTRIP", "R1")]),
-        xrecord("R1", &["ACAD_INVERTEDCLIP_ROUNDTRIP", "ACAD_INVERTEDCLIP_ROUNDTRIP_COMPARE"]),
+        xrecord(
+            "R1",
+            &[
+                "ACAD_INVERTEDCLIP_ROUNDTRIP",
+                "ACAD_INVERTEDCLIP_ROUNDTRIP_COMPARE",
+            ],
+        ),
     ]);
     assert_eq!(clip.inverted, Some(true));
 }
