@@ -7,6 +7,18 @@ bumps the minor version.
 
 ## [Unreleased]
 
+### Added
+
+- A block reference's clip (AutoCAD's XCLIP) is read into `InsertEntity::clip`: the boundary vertices, the
+  boundary plane's normal and origin, whether the clip is applied, the front and back plane distances when the
+  file states them, and the filter's two matrices, as the file states them. The clip is found through the
+  reference's extension dictionary (`ACAD_FILTER`, then `SPATIAL`) and the `SPATIAL_FILTER` object of the OBJECTS
+  section, for a reference in the drawing and one inside a block. A clip the reference points at but the file
+  does not state readably (too few matrix values, a filter the OBJECTS section does not hold) is reported as
+  `CLIP_UNREADABLE` and the reference is read as unclipped. An inverted clip is read with the filter's own
+  boundary; the extra record that marks the inversion is not read. Needs the `uncad-model` release that adds
+  `InsertEntity::clip`.
+
 ### Changed
 
 - An INSERT that places its block as an array -- columns or rows (groups 70, 71) over one, a MINSERT -- is

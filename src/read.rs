@@ -1,6 +1,7 @@
 //! Sections and records: HEADER, TABLES, BLOCKS, ENTITIES, OBJECTS and
 //! ACDSDATA, then the references resolved against what the tables declare.
 
+use crate::clip;
 use crate::decode::string;
 use crate::entity::{self, Space};
 use crate::header::{Header, HeaderGroup};
@@ -102,6 +103,9 @@ fn read_text(text: &str, mut warnings: Vec<String>) -> Result<(CadDatabase, Head
         mlinestyles: BTreeMap::new(),
         layouts: BTreeMap::new(),
         image_definitions: BTreeMap::new(),
+        extension_dictionaries: BTreeMap::new(),
+        dictionaries: BTreeMap::new(),
+        spatial_filters: BTreeMap::new(),
         mleader_styles: BTreeMap::new(),
         line_type_groups: BTreeMap::new(),
         table_styles: BTreeMap::new(),
@@ -143,6 +147,12 @@ struct Reader<'a, 'b> {
     layouts: BTreeMap<String, LayoutRecord>,
     /// IMAGEDEF handle (upper-case hex) -> the file it names.
     image_definitions: BTreeMap<String, ImageDefinition>,
+    /// An INSERT's extension dictionary, by the INSERT's ID.
+    extension_dictionaries: BTreeMap<EntityId, String>,
+    /// Every DICTIONARY object of the OBJECTS section, by handle.
+    dictionaries: BTreeMap<String, clip::Dictionary>,
+    /// Every SPATIAL_FILTER object of the OBJECTS section, by handle.
+    spatial_filters: BTreeMap<String, clip::Filter>,
     /// MLEADERSTYLE handle (upper-case hex) -> its leader line type (173),
     /// if it states one.
     mleader_styles: BTreeMap<String, Option<i64>>,
@@ -385,6 +395,18 @@ impl<'a, 'b> Reader<'a, 'b> {
                     if let Some(handle) = record_handle(record) {
                         let flow = value::<i64>(record, 70)?.and_then(TableFlow::from_code);
                         self.table_styles.insert(handle, flow);
+                    }
+                }
+                (0, "DICTIONARY") => {
+                    let record = self.record();
+                    if let Some((handle, entries)) = clip::dictionary(record) {
+                        self.dictionaries.insert(handle, entries);
+                    }
+                }
+                (0, "SPATIAL_FILTER") => {
+                    let record = self.record();
+                    if let Some((handle, filter)) = clip::spatial_filter(record)? {
+                        self.spatial_filters.insert(handle, filter);
                     }
                 }
                 (0, "IMAGEDEF") => {
@@ -687,6 +709,10 @@ impl<'a, 'b> Reader<'a, 'b> {
         if let Some(style) = read.table_style {
             self.table_style_refs.insert(entity.common().id, style);
         }
+        if let Some(handle) = read.extension_dictionary {
+            self.extension_dictionaries
+                .insert(entity.common().id, handle);
+        }
         if read.attribs_follow {
             let mut attribs = Vec::new();
             while self.at("ATTRIB") {
@@ -870,6 +896,9 @@ impl<'a, 'b> Reader<'a, 'b> {
             mlinestyles,
             mut layouts,
             image_definitions,
+            extension_dictionaries,
+            dictionaries,
+            spatial_filters,
             mleader_styles,
             line_type_groups,
             table_styles,
@@ -925,6 +954,13 @@ impl<'a, 'b> Reader<'a, 'b> {
             for e in &mut block.entities {
                 read_acis_body(e, &acis_bodies);
                 settle_line_type(e, &line_type_groups, &mleader_styles);
+                settle_clip(
+                    e,
+                    &extension_dictionaries,
+                    &dictionaries,
+                    &spatial_filters,
+                    &mut warnings,
+                );
                 settle_table_flow(e, &table_style_refs, &table_styles);
                 resolve_names(e, &names);
                 resolve_entity_refs(e, &ids);
@@ -968,6 +1004,38 @@ impl<'a, 'b> Reader<'a, 'b> {
             read_diagnostics: ReadDiagnostics { warnings },
         };
         (db, header)
+    }
+}
+
+/// A block reference's clip, found through its extension dictionary. A clip
+/// the reference points at but the OBJECTS section does not state readably
+/// is reported (`CLIP_UNREADABLE`) and the reference is left unclipped: the
+/// model has no way to say "clipped, by something unknown".
+fn settle_clip(
+    e: &mut Entity,
+    extension_dictionaries: &BTreeMap<EntityId, String>,
+    dictionaries: &BTreeMap<String, clip::Dictionary>,
+    filters: &BTreeMap<String, clip::Filter>,
+    warnings: &mut Vec<String>,
+) {
+    let Entity::Insert(i) = e else {
+        return;
+    };
+    let Some(xdict) = extension_dictionaries.get(&i.common.id) else {
+        return;
+    };
+    match clip::settle(xdict, dictionaries, filters) {
+        clip::Settled::None => {}
+        clip::Settled::Clip(c) => i.clip = Some(c.clone()),
+        clip::Settled::Unreadable(why) => {
+            let who = match &i.common.source_handle {
+                Ref::Resolved(h) => format!("INSERT {h}"),
+                _ => "an INSERT with no handle".to_string(),
+            };
+            warnings.push(format!(
+                "CLIP_UNREADABLE: {who} is clipped, but {why}; it is read as unclipped"
+            ));
+        }
     }
 }
 

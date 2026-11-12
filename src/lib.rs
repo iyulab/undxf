@@ -24,6 +24,7 @@
 
 mod acis;
 mod binary;
+mod clip;
 mod decode;
 mod entity;
 mod hatch;

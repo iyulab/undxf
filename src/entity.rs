@@ -61,6 +61,10 @@ pub struct Read {
     pub table_style: Option<String>,
     /// `true` for an INSERT whose attributes follow (DXF 66).
     pub attribs_follow: bool,
+    /// An INSERT's extension dictionary (the handle of its `{ACAD_XDICTIONARY`
+    /// group 360, upper-case), where a clip is kept; `None` for every other
+    /// entity and for an INSERT that has none.
+    pub extension_dictionary: Option<String>,
     /// What this reader had to substitute for something the file did not
     /// say, where the substitute is not a reading the format supports.
     ///
@@ -484,6 +488,11 @@ pub fn read(type_name: &str, pairs: &[Pair<'_>], ordinal: u64) -> Result<Read, R
         _ => Space::Model,
     };
     let mut attribs_follow = false;
+    let extension_dictionary = if type_name == "INSERT" {
+        crate::clip::extension_dictionary(head)
+    } else {
+        None
+    };
     let mut line_type_groups = None;
     let mut table_style = None;
     let mut warnings = missing_required_groups(type_name, pairs);
@@ -541,6 +550,7 @@ pub fn read(type_name: &str, pairs: &[Pair<'_>], ordinal: u64) -> Result<Read, R
         line_type_groups,
         table_style,
         attribs_follow,
+        extension_dictionary,
         warnings,
     })
 }
@@ -1340,6 +1350,9 @@ fn read_insert(
         attribs: Vec::new(),
         extrusion: extrusion(pairs)?,
         array,
+        // The clip is kept in an object of the OBJECTS section; the reader
+        // settles it once the section is in.
+        clip: None,
     }))
 }
 
