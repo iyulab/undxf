@@ -7,6 +7,8 @@ bumps the minor version.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-02
+
 ### Added
 
 - Fuzz targets (`fuzz/`, cargo-fuzz): `read_bytes` (whole files, the call a consumer makes) and `read_str` (any text).
@@ -20,7 +22,7 @@ bumps the minor version.
   section, for a reference in the drawing and one inside a block. A clip the reference points at but the file
   does not state readably (too few matrix values, a filter the OBJECTS section does not hold) is reported as
   `CLIP_UNREADABLE` and the reference is read as unclipped. An inverted clip is read with the filter's own
-  boundary; the extra record that marks the inversion is not read. Needs the `uncad-model` release that adds
+  boundary; whether it is inverted is stated separately (below). Needs `uncad-model` 0.13.0 for
   `InsertEntity::clip`.
 
 ### Changed
@@ -29,8 +31,10 @@ bumps the minor version.
   read with its whole grid: `InsertEntity::array` carries the columns, the rows and the distances between
   them (groups 44, 45), and every placement follows from it. It was read as its first placement with a
   warning; a program that needed the rest had no way to get it. A count that is not a grid (outside
-  1 to 32767) is still read as a single placement, with a `MINSERT:` warning. Needs the `uncad-model` release
-  that adds `InsertEntity::array`.
+  1 to 32767) is still read as a single placement, with a `MINSERT:` warning. Needs `uncad-model` 0.13.0 for
+  `InsertEntity::array`.
+
+- Built on `uncad-model` 0.13.0.
 
 ## [0.11.0] - 2026-11-05
 
