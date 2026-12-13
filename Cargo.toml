@@ -28,7 +28,7 @@ iter_over_hash_type = "warn"
 # The model the drawing is expressed in. A version dependency, never a path:
 # this crate must build from a standalone checkout.
 uncad-model = "0.13.0"
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 # The code pages a pre-2007 file stores its strings in ($DWGCODEPAGE):
 # the WHATWG encodings, which cover every ANSI_ code page the DXF
 # reference lists. Decoding only; no other feature.
@@ -36,4 +36,4 @@ encoding_rs = "0.8"
 
 [dev-dependencies]
 # The golden models the tests read are the model's JSON form.
-serde_json = { version = "1.0.151", features = ["float_roundtrip"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
