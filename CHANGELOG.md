@@ -7,6 +7,13 @@ bumps the minor version.
 
 ## [Unreleased]
 
+### Fixed
+
+- A HATCH spline edge written as AutoCAD writes it reads whole: a rational edge's weights may follow each control
+  point (`10`, `20`, `42`) as well as come as one run after the last, and an empty fit-data count (`97` 0) before the
+  next edge (`72`) is the edge's, not the end of the path. Such a hatch read only up to that edge before, with a
+  `HATCH_STRUCTURE` diagnostic.
+
 ### Security
 
 - Requires `serde_json` 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650, RUSTSEC-2026-0659) and `serde` 1.0.230

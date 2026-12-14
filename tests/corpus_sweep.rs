@@ -127,14 +127,17 @@ fn corpus_sweep() {
         println!("  {f}: {n}");
     }
 
-    // Pinned on libredwg 6f3f82b9's test-data (first pinned 2026-09-22 on
-    // a8ce248). The one file that does not read is a pre-R10 drawing
+    // Pinned on libredwg 0a3b155a0's test-data (first pinned 2026-09-22 on
+    // a8ce248; 6f3f82b9 before this one). The one file that does not read is a pre-R10 drawing
     // (r1.4/entities.dxf) whose first line is not a group code: that format is
     // not the pair form this crate reads, and the error says so at line 1.
-    // Forty-seven drawings were added since: thirty-five hold objects alone
-    // (an empty entities section) and twelve add twelve entities in all.
-    assert_eq!(s.files, 114);
-    assert_eq!(s.read, 113, "{:?}", s.errors);
+    // Forty-seven drawings were added on 6f3f82b9: thirty-five hold objects
+    // alone (an empty entities section) and twelve add twelve entities in all.
+    // Fifty-three more came with 0a3b155a0 and add 109 entities; among them a
+    // hatch whose rational spline edge writes a weight after each control point
+    // and an empty fit-data count before the next edge, as AutoCAD writes it.
+    assert_eq!(s.files, 167);
+    assert_eq!(s.read, 166, "{:?}", s.errors);
     assert_eq!(s.errors.get("BAD_GROUP_CODE"), Some(&1));
     assert_eq!(
         s.code_page, 4,
@@ -145,11 +148,11 @@ fn corpus_sweep() {
         "every code page in the corpus is known and every byte decodes: {:?}",
         s.diagnostics
     );
-    assert_eq!(s.entities, 1237);
-    assert_eq!(s.known.get("LINE"), Some(&49137));
-    assert_eq!(s.known.get("POLYLINE_2D"), Some(&35));
-    assert_eq!(s.known.get("POLYLINE_3D"), Some(&14));
-    assert_eq!(s.known.get("INSERT"), Some(&392));
+    assert_eq!(s.entities, 1346);
+    assert_eq!(s.known.get("LINE"), Some(&49156));
+    assert_eq!(s.known.get("POLYLINE_2D"), Some(&41));
+    assert_eq!(s.known.get("POLYLINE_3D"), Some(&15));
+    assert_eq!(s.known.get("INSERT"), Some(&401));
     // Leaders read since this crate learned the entity, and multi-leaders
     // (their leader lines) since it learned that one.
     assert_eq!(s.known.get("LEADER"), Some(&10));
@@ -159,21 +162,21 @@ fn corpus_sweep() {
     // Lights and polyface meshes.
     assert_eq!(s.known.get("LIGHT"), Some(&6));
     assert_eq!(s.known.get("POLYLINE_PFACE"), Some(&9));
-    assert_eq!(s.known.get("MTEXT"), Some(&286));
+    assert_eq!(s.known.get("MTEXT"), Some(&288));
     assert_eq!(s.unknown.get("MTEXT"), None);
-    assert_eq!(s.known.get("VIEWPORT"), Some(&32));
+    assert_eq!(s.known.get("VIEWPORT"), Some(&39));
     assert_eq!(s.known.get("RAY"), Some(&11));
     assert_eq!(s.known.get("XLINE"), Some(&9));
     for t in ["VIEWPORT", "RAY", "XLINE"] {
         assert_eq!(s.unknown.get(t), None, "{t}");
     }
     // Points and the planar and 3D faces, read since this crate learned them.
-    assert_eq!(s.known.get("POINT"), Some(&768));
-    assert_eq!(s.known.get("SOLID"), Some(&248));
+    assert_eq!(s.known.get("POINT"), Some(&769));
+    assert_eq!(s.known.get("SOLID"), Some(&250));
     assert_eq!(s.known.get("TRACE"), Some(&10));
     assert_eq!(s.known.get("3DFACE"), Some(&157));
     // Read in order, without a structure diagnostic in the corpus.
-    assert_eq!(s.known.get("HATCH"), Some(&16));
+    assert_eq!(s.known.get("HATCH"), Some(&38));
     assert_eq!(s.unknown.get("HATCH"), None);
     // Feature control frames, wipeouts and multilines.
     assert_eq!(s.known.get("TOLERANCE"), Some(&10));

@@ -186,6 +186,67 @@ fn an_edge_path_reads_each_kind_of_edge_with_its_angles_in_radians() {
 }
 
 #[test]
+fn a_rational_spline_edge_reads_a_weight_after_each_control_point_and_an_empty_fit_count() {
+    let mut g: Vec<(i32, &str)> = HEAD.to_vec();
+    g.extend([
+        (70, "0"),
+        (91, "1"),
+        (92, "1"),
+        (93, "2"),
+        (72, "4"),
+        (94, "2"),
+        (73, "1"),
+        (74, "0"),
+        (95, "6"),
+        (96, "3"),
+        (40, "0"),
+        (40, "0"),
+        (40, "0"),
+        (40, "1"),
+        (40, "1"),
+        (40, "1"),
+        (10, "0"),
+        (20, "4"),
+        (42, "1"),
+        (10, "-1"),
+        (20, "2"),
+        (42, "0.7"),
+        (10, "0"),
+        (20, "0"),
+        (42, "1"),
+        // No fit points (R2010 on), then the next edge -- not the path's 97.
+        (97, "0"),
+        (72, "1"),
+        (10, "0"),
+        (20, "0"),
+        (11, "0"),
+        (21, "4"),
+        (97, "0"),
+        (75, "0"),
+        (76, "1"),
+        (98, "0"),
+    ]);
+    let (h, warnings) = hatch(&g);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let [HatchBoundaryPath::Edges(e)] = h.boundary_paths.as_slice() else {
+        panic!("{:?}", h.boundary_paths);
+    };
+    let [HatchEdge::Spline {
+        control_points,
+        weights,
+        ..
+    }, HatchEdge::Line { .. }] = e.as_slice()
+    else {
+        panic!("{e:?}");
+    };
+    assert_eq!(
+        control_points,
+        &vec![p(0.0, 4.0), p(-1.0, 2.0), p(0.0, 0.0)]
+    );
+    assert_eq!(weights, &vec![1.0, 0.7, 1.0]);
+}
+
+#[test]
 fn pattern_lines_pair_their_base_point_and_offset_groups() {
     let mut g: Vec<(i32, &str)> = HEAD.to_vec();
     g.extend([

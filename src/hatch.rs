@@ -257,7 +257,11 @@ fn edge(c: &mut Cursor<'_, '_>) -> Result<Result<Option<HatchEdge>, String>, Rea
                 };
                 knots.push(k);
             }
+            // A rational edge's weights come either after each control point
+            // (10, 20, 42 -- as AutoCAD writes them) or as one run after the
+            // last point; both are read.
             let mut control_points = Vec::with_capacity(n.min(1 << 16));
+            let mut weights = Vec::new();
             for _ in 0..n {
                 let Some(point) = c.point(10)? else {
                     return Ok(Err(format!(
@@ -266,10 +270,14 @@ fn edge(c: &mut Cursor<'_, '_>) -> Result<Result<Option<HatchEdge>, String>, Rea
                     )));
                 };
                 control_points.push(point);
+                if rational {
+                    if let Some(w) = c.number(42)? {
+                        weights.push(w);
+                    }
+                }
             }
-            let mut weights = Vec::new();
             if rational {
-                for _ in 0..n {
+                while weights.len() < n {
                     let Some(w) = c.number(42)? else {
                         return Ok(Err(format!(
                             "a rational spline edge states {n} control points but {} weights",
@@ -425,12 +433,13 @@ impl<'p, 'a> Cursor<'p, 'a> {
     /// with a 97 of its own: how many objects the boundary was picked from,
     /// each a 330. So a 97 after a spline edge's weights is the edge's only
     /// when what follows it is fit data -- a fit point (11), a tangent (12)
-    /// or, when the edge states no fit points, the path's own 97. Anything
+    /// or, when the edge states no fit points, the next edge (72) or the
+    /// path's own 97. Anything
     /// else (a 330, the next path, the fill style) means the file has no fit
     /// data and the 97 is the path's, as in every file before R2010.
     fn fit_data_count(&mut self) -> Option<&'p Pair<'a>> {
         let after = self.pairs.get(self.at + 1).map(|p| p.code);
-        if matches!(after, Some(11 | 12 | 97)) {
+        if matches!(after, Some(11 | 12 | 72 | 97)) {
             self.take(97)
         } else {
             None
