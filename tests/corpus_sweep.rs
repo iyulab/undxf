@@ -127,8 +127,8 @@ fn corpus_sweep() {
         println!("  {f}: {n}");
     }
 
-    // Pinned on libredwg 0a3b155a0's test-data (first pinned 2026-09-22 on
-    // a8ce248; 6f3f82b9 before this one). The one file that does not read is a pre-R10 drawing
+    // Pinned on libredwg 15eea79ba's test-data (first pinned 2026-09-22 on
+    // a8ce248; 6f3f82b9 and 0a3b155a0 before this one). The one file that does not read is a pre-R10 drawing
     // (r1.4/entities.dxf) whose first line is not a group code: that format is
     // not the pair form this crate reads, and the error says so at line 1.
     // Forty-seven drawings were added on 6f3f82b9: thirty-five hold objects
@@ -136,8 +136,10 @@ fn corpus_sweep() {
     // Fifty-three more came with 0a3b155a0 and add 109 entities; among them a
     // hatch whose rational spline edge writes a weight after each control point
     // and an empty fit-data count before the next edge, as AutoCAD writes it.
-    assert_eq!(s.files, 167);
-    assert_eq!(s.read, 166, "{:?}", s.errors);
+    // Five R2018 drawings of dimension context data came with 15eea79ba and
+    // add 21 entities: twenty dimensions and one large radial dimension.
+    assert_eq!(s.files, 172);
+    assert_eq!(s.read, 171, "{:?}", s.errors);
     assert_eq!(s.errors.get("BAD_GROUP_CODE"), Some(&1));
     assert_eq!(
         s.code_page, 4,
@@ -148,7 +150,7 @@ fn corpus_sweep() {
         "every code page in the corpus is known and every byte decodes: {:?}",
         s.diagnostics
     );
-    assert_eq!(s.entities, 1346);
+    assert_eq!(s.entities, 1367);
     assert_eq!(s.known.get("LINE"), Some(&49156));
     assert_eq!(s.known.get("POLYLINE_2D"), Some(&41));
     assert_eq!(s.known.get("POLYLINE_3D"), Some(&15));
